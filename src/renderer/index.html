@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https:;"
+    />
+    <title>Weather</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app" class="app theme-normal">
+      <div class="aurora" aria-hidden="true"></div>
+
+      <header class="titlebar glass">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true"></div>
+          <div>
+            <div class="brand-name">Weather</div>
+            <div class="brand-sub">NOAA / NWS desktop console</div>
+          </div>
+        </div>
+
+        <form id="search-form" class="search">
+          <input
+            id="search-input"
+            type="search"
+            placeholder="Search US ZIP, state, or county"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button type="submit">Go</button>
+        </form>
+
+        <div class="header-actions">
+          <button id="current-location-btn" class="ghost" type="button">My Current Location</button>
+          <button id="refresh-btn" class="primary" type="button">Refresh</button>
+        </div>
+      </header>
+
+      <section class="status-row">
+        <div id="location-chip" class="chip">Resolving location…</div>
+        <div id="mode-chip" class="chip muted">Current Location</div>
+        <div id="theme-chip" class="chip">Normal conditions</div>
+        <div class="spacer"></div>
+        <label class="toggle"><input id="sound-toggle" type="checkbox" checked /> Alert sound</label>
+        <label class="toggle"><input id="notify-toggle" type="checkbox" checked /> Desktop alerts</label>
+        <div id="updated-chip" class="chip muted">Last updated —</div>
+      </section>
+
+      <div id="emergency-banner" class="emergency-banner hidden" role="alert"></div>
+      <div id="error-banner" class="error-banner hidden"></div>
+
+      <main class="dashboard">
+        <section class="panel glass current-panel">
+          <div class="panel-head">
+            <h2>Current Conditions</h2>
+            <span id="obs-time" class="meta">—</span>
+          </div>
+          <div class="hero-wx">
+            <img id="obs-icon" alt="" />
+            <div>
+              <div id="obs-temp" class="hero-temp">—</div>
+              <div id="obs-sky" class="hero-sky">Loading observations…</div>
+              <div id="obs-feels" class="meta">Feels like —</div>
+            </div>
+          </div>
+          <dl class="telemetry" id="telemetry"></dl>
+          <div class="sun-row">
+            <div><span>Sunrise</span><strong id="sunrise">—</strong></div>
+            <div><span>Sunset</span><strong id="sunset">—</strong></div>
+          </div>
+          <div id="station-line" class="meta station-line">Station —</div>
+        </section>
+
+        <section class="panel glass radar-panel">
+          <div class="panel-head">
+            <h2>Live Weather Radar</h2>
+            <span class="meta">NOAA / NEXRAD mosaic</span>
+          </div>
+          <div id="map" class="map"></div>
+          <div class="radar-controls">
+            <button id="radar-play" type="button">Pause</button>
+            <input id="radar-scrubber" type="range" min="0" max="0" value="0" />
+            <span id="radar-time" class="meta">—</span>
+            <label class="opacity">
+              Opacity
+              <input id="radar-opacity" type="range" min="0.15" max="1" step="0.01" value="0.72" />
+            </label>
+          </div>
+          <div class="meta radar-attrib">
+            Radar: Iowa Environmental Mesonet NEXRAD · Overlay: NWS warnings · Map: © OpenStreetMap
+          </div>
+        </section>
+
+        <section class="panel glass forecast-panel">
+          <div class="panel-head">
+            <h2>7-Day Forecast</h2>
+            <span class="meta">Click a day for the full NWS discussion</span>
+          </div>
+          <div id="forecast-grid" class="forecast-grid"></div>
+          <article id="forecast-detail" class="forecast-detail hidden"></article>
+        </section>
+
+        <section class="panel glass alerts-panel">
+          <div class="panel-head">
+            <h2>Active Alerts</h2>
+            <span id="alert-count" class="meta">0 active</span>
+          </div>
+          <div id="alert-list" class="alert-list"></div>
+        </section>
+
+        <section class="panel glass coverage-panel">
+          <div class="panel-head">
+            <h2>Severe Weather Coverage</h2>
+            <span class="meta">YouTube live status</span>
+          </div>
+          <div id="coverage-list" class="coverage-list"></div>
+          <div class="twc-card">
+            <div>
+              <strong>The Weather Channel</strong>
+              <p>Cross-check the selected location on weather.com.</p>
+            </div>
+            <button id="twc-btn" type="button">Open TWC</button>
+          </div>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
