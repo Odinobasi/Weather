@@ -100,8 +100,10 @@
             <h2>7-Day Forecast</h2>
             <span class="meta">Click a day for the full NWS discussion</span>
           </div>
-          <div id="forecast-grid" class="forecast-grid"></div>
-          <article id="forecast-detail" class="forecast-detail hidden"></article>
+          <div class="panel-scroll forecast-scroll">
+            <div id="forecast-grid" class="forecast-grid"></div>
+            <article id="forecast-detail" class="forecast-detail hidden"></article>
+          </div>
         </section>
 
         <section class="panel glass alerts-panel">
@@ -109,7 +111,7 @@
             <h2>Active Alerts</h2>
             <span id="alert-count" class="meta">0 active</span>
           </div>
-          <div id="alert-list" class="alert-list"></div>
+          <div id="alert-list" class="alert-list panel-scroll"></div>
         </section>
 
         <section class="panel glass coverage-panel">
@@ -117,13 +119,15 @@
             <h2>Severe Weather Coverage</h2>
             <span class="meta">YouTube live status</span>
           </div>
-          <div id="coverage-list" class="coverage-list"></div>
-          <div class="twc-card">
-            <div>
-              <strong>The Weather Channel</strong>
-              <p>Cross-check the selected location on weather.com.</p>
+          <div class="panel-scroll coverage-scroll">
+            <div id="coverage-list" class="coverage-list"></div>
+            <div class="twc-card">
+              <div>
+                <strong>The Weather Channel</strong>
+                <p>Cross-check the selected location on weather.com.</p>
+              </div>
+              <button id="twc-btn" type="button">Open TWC</button>
             </div>
-            <button id="twc-btn" type="button">Open TWC</button>
           </div>
         </section>
       </main>

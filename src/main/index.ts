@@ -13,7 +13,7 @@ function createWindow(): void {
     width: 1480,
     height: 920,
     minWidth: 1180,
-    minHeight: 760,
+    minHeight: 780,
     backgroundColor: '#0b1524',
     title: 'Weather',
     autoHideMenuBar: true,

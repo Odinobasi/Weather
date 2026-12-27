@@ -56,8 +56,8 @@ npm run pack:win
 
 On Windows, `npm run pack:win` writes:
 
-- `release/Weather-Portable-1.0.0.exe` — standalone portable executable
-- `release/Weather-Setup-1.0.0.exe` — optional installer
+- `release/Weather-Portable-1.0.1.exe` — standalone portable executable
+- `release/Weather-Setup-1.0.1.exe` — optional installer
 
 The portable `.exe` is the simplest way to run the app: copy it to a Windows PC and launch it.
 

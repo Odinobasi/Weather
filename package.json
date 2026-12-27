@@ -1,6 +1,6 @@
 {
   "name": "weather",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Professional Windows desktop weather dashboard with live NEXRAD radar, NWS forecasts, and severe weather alerts.",
   "main": "./out/main/index.js",
   "author": "Odinobasi",
