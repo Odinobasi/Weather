@@ -7,19 +7,32 @@ import {
 } from '../shared/conditions'
 import { formatInZone, formatSunTime } from '../shared/sun'
 import {
+  preferredRadarMode,
   radarAttribution,
+  radarFrameCaption,
   selectRadarFrames,
   type RadarMode,
   type RadarPlaybackSpeed
 } from '../shared/radar'
-import type { DailyForecast, DashboardSnapshot, WeatherAlert } from '../shared/types'
+import type { DailyForecast, DashboardSnapshot, RadarFrame, WeatherAlert } from '../shared/types'
 import type { UpdateStatus } from '../shared/updates'
 import { RadarMap } from './radarMap'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 
+let lastRadarFrame: RadarFrame | null = null
+
+function renderRadarCaption(): void {
+  $('radar-time').textContent = radarFrameCaption(
+    lastRadarFrame,
+    snapshot?.radarStation,
+    snapshot?.point?.timeZone
+  )
+}
+
 const radar = new RadarMap($('map'), (frame, index, total) => {
-  $('radar-time').textContent = frame ? frame.label : '—'
+  lastRadarFrame = frame
+  renderRadarCaption()
   const scrubber = $<HTMLInputElement>('radar-scrubber')
   scrubber.max = String(Math.max(0, total - 1))
   scrubber.value = String(index)
@@ -31,7 +44,8 @@ let selectedDay = 0
 let lastLocationKey = ''
 let renderedConditions: DashboardSnapshot['conditions'] = null
 let conditionHighlightTimer = 0
-let radarMode: RadarMode = 'mosaic'
+let radarMode: RadarMode = 'station'
+let radarModeChosen = false
 
 function text(id: string, value: string): void {
   $(id).textContent = value
@@ -270,6 +284,7 @@ function render(next: DashboardSnapshot): void {
   applyRadarMode(next)
   radar.setAlerts(next.alerts)
   radar.setOpacity(next.settings.radarOpacity)
+  renderRadarCaption()
 }
 
 function applyRadarMode(next: DashboardSnapshot): void {
@@ -279,6 +294,7 @@ function applyRadarMode(next: DashboardSnapshot): void {
   stationButton.disabled = !next.radarStation || next.stationRadarFrames.length === 0
   text('radar-station', next.radarStation ? `Nearest NEXRAD: ${next.radarStation}` : 'Nearest NEXRAD: —')
 
+  if (!radarModeChosen) radarMode = preferredRadarMode(next.stationRadarFrames)
   const selected = selectRadarFrames({
     mode: radarMode,
     mosaicFrames: next.radarFrames,
@@ -325,8 +341,15 @@ $('refresh-btn').addEventListener('click', () => {
 })
 
 $('radar-play').addEventListener('click', () => {
-  radar.setPlaying(!radar.isPlaying())
-  $('radar-play').textContent = radar.isPlaying() ? 'Pause' : 'Play'
+  if (radar.isPlaying()) {
+    radar.setPlaying(false)
+    radar.showLatest()
+    radar.setPlaying(false)
+    $('radar-play').textContent = 'Play'
+    return
+  }
+  radar.setPlaying(true)
+  $('radar-play').textContent = 'Pause'
 })
 
 $('radar-scrubber').addEventListener('input', (event) => {
@@ -348,6 +371,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((button) => 
   button.addEventListener('click', () => {
     if (button.disabled || !snapshot) return
     radarMode = button.dataset.mode as RadarMode
+    radarModeChosen = true
     applyRadarMode(snapshot)
   })
 })

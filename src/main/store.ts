@@ -16,7 +16,7 @@ const DEFAULT_STATE: PersistedState = {
   settings: {
     alertSound: true,
     notificationsEnabled: true,
-    radarOpacity: 0.72
+    radarOpacity: 0.88
   }
 }
 
@@ -34,7 +34,12 @@ export class AppStore {
       return {
         ...DEFAULT_STATE,
         ...parsed,
-        settings: { ...DEFAULT_STATE.settings, ...parsed.settings },
+        settings: {
+          ...DEFAULT_STATE.settings,
+          ...parsed.settings,
+          radarOpacity:
+            parsed.settings?.radarOpacity === 0.72 ? DEFAULT_STATE.settings.radarOpacity : (parsed.settings?.radarOpacity ?? DEFAULT_STATE.settings.radarOpacity)
+        },
         notifiedAlertIds: parsed.notifiedAlertIds ?? []
       }
     } catch {

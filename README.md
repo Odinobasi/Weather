@@ -32,7 +32,7 @@ The app is a standalone Electron program. End users do not install Node, Python,
 Primary data sources:
 
 - [NWS API](https://www.weather.gov/documentation/services-web-api) for observations, forecasts, and alerts (`User-Agent: (OdinobasiWeather/1.0, https://github.com/Odinobasi/Weather)`)
-- Iowa Environmental Mesonet merged NEXRAD mosaic as the default radar, with a nearest-station N0B loop when the NWS point lists a radar station
+- Nearest-station NEXRAD Base Reflectivity (N0B) as the default radar when the NWS point lists a station, with a merged mosaic fallback. Tiles are remapped to the classic NWS dBZ color table so 30+ dBZ rain renders yellow/orange/red instead of IEM green
 - RainViewer smoothed tiles only if the mosaic frames are unavailable
 - Zippopotam.us, Nominatim, and the US Census Geocoder for location search
 - YouTube channel RSS feeds and `/live` pages for coverage status
@@ -59,8 +59,8 @@ npm run pack:win
 
 On Windows, `npm run pack:win` writes:
 
-- `release/Weather-Portable-1.0.3.exe` — standalone portable executable
-- `release/Weather-Setup-1.0.3.exe` — optional installer
+- `release/Weather-Portable-1.0.4.exe` — standalone portable executable
+- `release/Weather-Setup-1.0.4.exe` — optional installer
 - `release/latest.yml` — update metadata used by the installed build
 
 The portable `.exe` is the simplest way to run the app: copy it to a Windows PC and launch it.

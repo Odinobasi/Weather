@@ -4,14 +4,66 @@ import {
   crossfadeOpacities,
   holdMsForFrame,
   radarNativeZoom,
+  shouldRemapRadarColors,
   type RadarPlaybackSpeed
 } from '../shared/radar'
+import { remapIemRadarImageData } from '../shared/radarColors'
 import type { RadarFrame, ResolvedLocation, WeatherAlert } from '../shared/types'
 
 interface MountedFrames {
   frames: RadarFrame[]
   layers: L.TileLayer[]
   loaded: Set<number>
+}
+
+function createRadarTileLayer(frame: RadarFrame): L.TileLayer {
+  const options: L.TileLayerOptions = {
+    opacity: 0,
+    pane: 'radar',
+    tileSize: 256,
+    maxNativeZoom: radarNativeZoom(frame.source),
+    maxZoom: 12,
+    keepBuffer: 2,
+    updateWhenIdle: false,
+    updateWhenZooming: false,
+    className: 'radar-tile',
+    attribution: frame.source === 'rainviewer' ? 'RainViewer' : 'NEXRAD © IEM',
+    crossOrigin: 'anonymous'
+  }
+
+  if (!shouldRemapRadarColors(frame.source)) {
+    return L.tileLayer(frame.tileUrl, options)
+  }
+  return new NwsRadarTileLayer(frame.tileUrl, options)
+}
+
+class NwsRadarTileLayer extends L.TileLayer {
+  protected createTile(coords: L.Coords, done: L.DoneCallback): HTMLElement {
+    const tile = document.createElement('canvas')
+    const size = this.getTileSize()
+    tile.width = size.x
+    tile.height = size.y
+    tile.className = 'radar-tile'
+    const image = new Image()
+    image.crossOrigin = 'anonymous'
+    image.onload = () => {
+      const context = tile.getContext('2d', { willReadFrequently: true })
+      if (!context) {
+        done(undefined, tile)
+        return
+      }
+      context.drawImage(image, 0, 0, size.x, size.y)
+      const pixels = context.getImageData(0, 0, size.x, size.y)
+      remapIemRadarImageData(pixels.data)
+      context.putImageData(pixels, 0, 0)
+      done(undefined, tile)
+    }
+    image.onerror = () => {
+      done(new Error('Radar tile failed to load.'), tile)
+    }
+    image.src = this.getTileUrl(coords)
+    return tile
+  }
 }
 
 export class RadarMap {
@@ -21,7 +73,7 @@ export class RadarMap {
   private marker: L.CircleMarker | null = null
   private index = 0
   private playing = true
-  private opacity = 0.72
+  private opacity = 0.88
   private speed: RadarPlaybackSpeed = 'smooth'
   private lastLocationKey = ''
   private fadeHandle = 0
@@ -68,7 +120,7 @@ export class RadarMap {
     const key = `${location.latitude.toFixed(4)},${location.longitude.toFixed(4)}`
     this.map.invalidateSize()
     if (key !== this.lastLocationKey) {
-      this.map.setView([location.latitude, location.longitude], 7)
+      this.map.setView([location.latitude, location.longitude], 8)
       this.lastLocationKey = key
     }
     if (this.marker) this.marker.remove()
@@ -93,10 +145,11 @@ export class RadarMap {
       return
     }
 
-    const nextIndex = Math.min(this.index, frames.length - 1)
+    const wasLatest = current.length === 0 || this.index >= current.length - 1
+    const nextIndex = wasLatest || this.playing ? frames.length - 1 : Math.min(this.index, frames.length - 1)
     const generation = ++this.generation
     const mounted = this.mountFrames(frames)
-    void this.waitForFrame(mounted, nextIndex, 2500).then(() => {
+    void this.waitForFrame(mounted, nextIndex, 20000).then(() => {
       if (generation !== this.generation) {
         this.unmount(mounted)
         return
@@ -172,6 +225,12 @@ export class RadarMap {
     return this.playing
   }
 
+  showLatest(): void {
+    const frames = this.mounted?.frames ?? []
+    if (!frames.length) return
+    this.showFrame(frames.length - 1)
+  }
+
   showFrame(index: number): void {
     const frames = this.mounted?.frames ?? []
     if (!frames.length) {
@@ -191,23 +250,15 @@ export class RadarMap {
 
   private mountFrames(frames: RadarFrame[]): MountedFrames {
     const loaded = new Set<number>()
-    const layers = frames.map((frame, index) => {
-      const layer = L.tileLayer(frame.tileUrl, {
-        opacity: 0,
-        pane: 'radar',
-        tileSize: 256,
-        maxNativeZoom: radarNativeZoom(frame.source),
-        maxZoom: 12,
-        keepBuffer: 4,
-        updateWhenIdle: true,
-        updateWhenZooming: false,
-        className: 'radar-tile',
-        attribution: frame.source === 'rainviewer' ? 'RainViewer' : 'NEXRAD © IEM'
-      })
+    const layers: L.TileLayer[] = new Array(frames.length)
+    const latest = frames.length - 1
+    const order = [latest, ...frames.map((_, index) => index).filter((index) => index !== latest)]
+    for (const index of order) {
+      const layer = createRadarTileLayer(frames[index])
       layer.on('load', () => loaded.add(index))
       layer.addTo(this.map)
-      return layer
-    })
+      layers[index] = layer
+    }
     return { frames, layers, loaded }
   }
 

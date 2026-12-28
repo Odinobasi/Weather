@@ -7,23 +7,57 @@ export function iemFrameOffsets(count = 12, stepMinutes = 5): number[] {
 
 export type RadarMode = 'mosaic' | 'station'
 
-export function iemTileUrl(minutesAgo: number): string {
+export function withRadarCacheBust(url: string, cacheKey: string | number): string {
+  const separator = url.includes('?') ? '&' : '?'
+  return `${url}${separator}v=${encodeURIComponent(String(cacheKey))}`
+}
+
+export function iemTileUrl(minutesAgo: number, cacheKey?: string | number): string {
   const suffix = minutesAgo <= 0 ? 'nexrad-n0q-900913' : `nexrad-n0q-900913-m${String(minutesAgo).padStart(2, '0')}m`
-  return `${IEM_TILE_BASE}/${suffix}/{z}/{x}/{y}.png`
+  const url = `${IEM_TILE_BASE}/${suffix}/{z}/{x}/{y}.png`
+  return cacheKey === undefined ? url : withRadarCacheBust(url, cacheKey)
+}
+
+export function mosaicScanTileUrl(scanStamp: string | 0 = 0, cacheKey?: string | number): string {
+  const stamp = scanStamp === 0 ? '0' : scanStamp
+  const url = `${IEM_TILE_BASE}/ridge::USCOMP-N0Q-${stamp}/{z}/{x}/{y}.png`
+  return cacheKey === undefined ? url : withRadarCacheBust(url, cacheKey)
 }
 
 export function buildIemFrames(now = Date.now()): RadarFrame[] {
-  return buildMosaicFrames(now)
+  return buildMosaicFrames([], now)
 }
 
-export function buildMosaicFrames(now = Date.now()): RadarFrame[] {
+export function buildMosaicFrames(scans: string[] = [], now = Date.now()): RadarFrame[] {
+  const stamped = scans
+    .map((scan) => {
+      const stamp = scanStampFromIso(scan)
+      if (!stamp) return null
+      const time = Date.parse(scan.endsWith('Z') ? scan : `${scan}Z`)
+      return { scan, stamp, time: Number.isNaN(time) ? now : time }
+    })
+    .filter((item): item is { scan: string; stamp: string; time: number } => item !== null)
+    .sort((a, b) => a.time - b.time)
+    .slice(-12)
+
+  if (stamped.length) {
+    return stamped.map((item) => ({
+      id: `mosaic-${item.stamp}`,
+      time: item.time,
+      label: formatRadarClock(item.time),
+      tileUrl: mosaicScanTileUrl(item.stamp, item.stamp),
+      source: 'iem-mosaic' as const
+    }))
+  }
+
+  const cacheKey = Math.floor(now / 60_000)
   return iemFrameOffsets().map((minutesAgo) => {
     const time = now - minutesAgo * 60_000
     return {
-      id: `mosaic-${minutesAgo}`,
+      id: `mosaic-${minutesAgo}-${cacheKey}`,
       time,
-      label: new Date(time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
-      tileUrl: iemTileUrl(minutesAgo),
+      label: formatRadarClock(time),
+      tileUrl: iemTileUrl(minutesAgo, cacheKey),
       source: 'iem-mosaic' as const
     }
   })
@@ -41,11 +75,12 @@ export function iemRadarSiteId(station: string | null | undefined): string | nul
   return normalized ? normalized.slice(1) : null
 }
 
-export function stationTileUrl(station: string, scanStamp: string | 0 = 0): string {
+export function stationTileUrl(station: string, scanStamp: string | 0 = 0, cacheKey?: string | number): string {
   const site = iemRadarSiteId(station)
   if (!site) throw new Error('Radar station ID is invalid.')
   const stamp = scanStamp === 0 ? '0' : scanStamp
-  return `${IEM_TILE_BASE}/ridge::${site}-N0B-${stamp}/{z}/{x}/{y}.png`
+  const url = `${IEM_TILE_BASE}/ridge::${site}-N0B-${stamp}/{z}/{x}/{y}.png`
+  return cacheKey === undefined ? url : withRadarCacheBust(url, cacheKey)
 }
 
 export function scanStampFromIso(iso: string): string | null {
@@ -62,28 +97,36 @@ export function parseRadarScans(payload: RadarScanList): string[] {
   return (payload.scans ?? [])
     .map((scan) => scan.ts ?? '')
     .filter((stamp) => Boolean(scanStampFromIso(stamp)))
+    .sort((a, b) => {
+      const left = Date.parse(a.endsWith('Z') ? a : `${a}Z`)
+      const right = Date.parse(b.endsWith('Z') ? b : `${b}Z`)
+      return left - right
+    })
 }
 
 export function buildStationFrames(station: string, scans: string[]): RadarFrame[] {
   const normalized = normalizeRadarStation(station)
   if (!normalized) return []
-  return scans.slice(-12).flatMap((scan) => {
-    const stamp = scanStampFromIso(scan)
-    if (!stamp) return []
-    const time = Date.parse(scan.endsWith('Z') ? scan : `${scan}Z`)
-    return [
-      {
-        id: `station-${normalized}-${stamp}`,
-        time: Number.isNaN(time) ? Date.now() : time,
-        label: new Date(Number.isNaN(time) ? Date.now() : time).toLocaleTimeString([], {
-          hour: 'numeric',
-          minute: '2-digit'
-        }),
-        tileUrl: stationTileUrl(normalized, stamp),
-        source: 'iem-station' as const
-      }
-    ]
-  })
+  return parseRadarScans({ scans: scans.map((ts) => ({ ts })) })
+    .slice(-12)
+    .flatMap((scan) => {
+      const stamp = scanStampFromIso(scan)
+      if (!stamp) return []
+      const time = Date.parse(scan.endsWith('Z') ? scan : `${scan}Z`)
+      return [
+        {
+          id: `station-${normalized}-${stamp}`,
+          time: Number.isNaN(time) ? Date.now() : time,
+          label: formatRadarClock(Number.isNaN(time) ? Date.now() : time),
+          tileUrl: stationTileUrl(normalized, stamp, stamp),
+          source: 'iem-station' as const
+        }
+      ]
+    })
+}
+
+export function preferredRadarMode(stationFrames: RadarFrame[]): RadarMode {
+  return stationFrames.length > 0 ? 'station' : 'mosaic'
 }
 
 export function selectRadarFrames(options: {
@@ -119,7 +162,7 @@ export function parseRainViewerFrames(payload: RainViewerIndex): RadarFrame[] {
   return past.map((frame) => ({
     id: `rv-${frame.time}`,
     time: frame.time * 1000,
-    label: new Date(frame.time * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+    label: formatRadarClock(frame.time * 1000),
     tileUrl: rainViewerTileUrl(host, frame.path),
     source: 'rainviewer' as const
   }))
@@ -155,17 +198,39 @@ export function crossfadeOpacities(
 }
 
 export function radarNativeZoom(source: RadarFrame['source']): number {
-  return source === 'rainviewer' ? 7 : 7
+  return source === 'rainviewer' ? 7 : 10
+}
+
+export function formatRadarClock(time: number, timeZone?: string): string {
+  return new Date(time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone })
+}
+
+export function radarFrameCaption(
+  frame: RadarFrame | null,
+  station: string | null | undefined,
+  timeZone?: string
+): string {
+  if (!frame) return '—'
+  const clock = formatRadarClock(frame.time, timeZone)
+  if (frame.source === 'iem-station') {
+    return `${normalizeRadarStation(station) ?? 'NEXRAD'} · ${clock}`
+  }
+  if (frame.source === 'rainviewer') return `RainViewer · ${clock}`
+  return `Mosaic · ${clock}`
 }
 
 export function radarAttribution(source: RadarFrame['source'] | undefined): string {
   if (source === 'iem-station') {
-    return 'Radar: nearest NEXRAD station · Overlay: NWS warnings · Map: © OpenStreetMap'
+    return 'Radar: nearest NEXRAD Base Reflectivity 0.5° · NWS dBZ colors · Overlay: NWS warnings · Map: © OpenStreetMap'
   }
   if (source === 'rainviewer') {
     return 'Radar: RainViewer smoothed 512px · Overlay: NWS warnings · Map: © OpenStreetMap'
   }
-  return 'Radar: merged NEXRAD mosaic · Overlay: NWS warnings · Map: © OpenStreetMap'
+  return 'Radar: merged NEXRAD mosaic · NWS dBZ colors · Overlay: NWS warnings · Map: © OpenStreetMap'
+}
+
+export function shouldRemapRadarColors(source: RadarFrame['source'] | undefined): boolean {
+  return source === 'iem' || source === 'iem-mosaic' || source === 'iem-station'
 }
 
 export { RAINVIEWER_INDEX }
