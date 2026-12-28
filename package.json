@@ -1,6 +1,6 @@
 {
   "name": "weather",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Professional Windows desktop weather dashboard with live NEXRAD radar, NWS forecasts, and severe weather alerts.",
   "main": "./out/main/index.js",
   "author": "Odinobasi",
@@ -16,6 +16,7 @@
     "pack:win": "npm run build && electron-builder --win --x64"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "leaflet": "^1.9.4"
   },
   "devDependencies": {
@@ -48,8 +49,17 @@
       }
     ],
     "asar": true,
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Odinobasi",
+        "repo": "Weather",
+        "releaseType": "release"
+      }
+    ],
     "win": {
       "icon": "resources/icon.png",
+      "verifyUpdateCodeSignature": false,
       "target": [
         {
           "target": "portable",

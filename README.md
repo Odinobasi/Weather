@@ -13,6 +13,7 @@ The app is a standalone Electron program. End users do not install Node, Python,
 - Search any US ZIP code, state, or county
 - One-click **My Current Location** and a clear current-vs-manual indicator
 - Background refresh: alerts 60s, radar 3 min, observations 5 min, forecast 15 min
+- Refresh also checks GitHub Releases for a newer Weather build and updates installed or portable Windows copies when one is published
 - Native Windows toast notifications for new NWS alerts, deduplicated by alert ID
 - Ryan Hall, Y'all and Max Velocity YouTube live detection via public RSS and channel live pages
 - The Weather Channel cross-check link for the selected location
@@ -56,8 +57,9 @@ npm run pack:win
 
 On Windows, `npm run pack:win` writes:
 
-- `release/Weather-Portable-1.0.1.exe` — standalone portable executable
-- `release/Weather-Setup-1.0.1.exe` — optional installer
+- `release/Weather-Portable-1.0.2.exe` — standalone portable executable
+- `release/Weather-Setup-1.0.2.exe` — optional installer
+- `release/latest.yml` — update metadata used by the installed build
 
 The portable `.exe` is the simplest way to run the app: copy it to a Windows PC and launch it.
 
@@ -77,7 +79,9 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-The workflow builds on `windows-latest` and attaches the portable and setup executables to the release.
+The workflow builds on `windows-latest` and attaches the portable executable, setup executable, `latest.yml`, and blockmap files to the release.
+
+Pressing **Refresh** in the app checks `https://github.com/Odinobasi/Weather/releases/latest`. Installed copies use `electron-updater`. Portable copies download `Weather-Portable-<version>.exe`, replace the running portable file after exit, and relaunch. If GitHub has no release yet, is unreachable, or is rate-limited, the status chip stays subtle and the weather refresh continues.
 
 ## Tests
 
@@ -85,7 +89,7 @@ The workflow builds on `windows-latest` and attaches the portable and setup exec
 npm test
 ```
 
-Coverage includes location query resolution, NWS parsing, alert severity theming, radar frame URLs, and YouTube RSS/live-page parsing.
+Coverage includes location query resolution, NWS parsing, alert severity theming, radar frame URLs, YouTube RSS/live-page parsing, and GitHub update checks.
 
 ## Notes
 

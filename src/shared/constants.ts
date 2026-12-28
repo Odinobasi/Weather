@@ -1,5 +1,5 @@
 export const APP_NAME = 'Weather'
-export const APP_VERSION = '1.0.1'
+export const APP_VERSION = '1.0.2'
 export const USER_AGENT = `(OdinobasiWeather/${APP_VERSION}, https://github.com/Odinobasi/Weather)`
 export const NOMINATIM_USER_AGENT = `OdinobasiWeather/${APP_VERSION} (https://github.com/Odinobasi/Weather)`
 

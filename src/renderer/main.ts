@@ -1,6 +1,7 @@
 import { formatAlertTime } from '../shared/alerts'
 import { formatInZone, formatSunTime } from '../shared/sun'
 import type { DailyForecast, DashboardSnapshot, WeatherAlert } from '../shared/types'
+import type { UpdateStatus } from '../shared/updates'
 import { RadarMap } from './radarMap'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -23,6 +24,27 @@ function text(id: string, value: string): void {
 function dash(value: string | number | null | undefined, suffix = ''): string {
   if (value === null || value === undefined || value === '') return '—'
   return `${value}${suffix}`
+}
+
+function renderUpdateStatus(status: UpdateStatus): void {
+  const chip = $('update-chip')
+  if (!status.message) {
+    chip.classList.add('hidden')
+    chip.textContent = ''
+    return
+  }
+  chip.classList.remove('hidden')
+  chip.textContent = status.message
+  const busy = status.state === 'checking' || status.state === 'downloading' || status.state === 'installing'
+  chip.classList.toggle('muted', !busy)
+  chip.classList.toggle('update-busy', busy)
+}
+
+async function refreshDashboard(): Promise<void> {
+  void window.weatherApi.checkForUpdates().catch(() => {
+    renderUpdateStatus({ state: 'skipped', message: 'Update check skipped' })
+  })
+  render(await window.weatherApi.refresh('all'))
 }
 
 function applyTheme(next: DashboardSnapshot): void {
@@ -177,6 +199,7 @@ async function boot(): Promise<void> {
     return
   }
   window.weatherApi.onSnapshot(render)
+  window.weatherApi.onUpdateStatus(renderUpdateStatus)
   render(await window.weatherApi.bootstrap())
   radar.invalidate()
 }
@@ -199,8 +222,8 @@ $('current-location-btn').addEventListener('click', async () => {
   render(await window.weatherApi.useCurrentLocation())
 })
 
-$('refresh-btn').addEventListener('click', async () => {
-  render(await window.weatherApi.refresh('all'))
+$('refresh-btn').addEventListener('click', () => {
+  void refreshDashboard()
 })
 
 $('radar-play').addEventListener('click', () => {
@@ -251,7 +274,7 @@ $('twc-btn').addEventListener('click', () => {
 window.addEventListener('keydown', (event) => {
   if (event.key === 'F5') {
     event.preventDefault()
-    void window.weatherApi.refresh('all').then(render)
+    void refreshDashboard()
   }
 })
 

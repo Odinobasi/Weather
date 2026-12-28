@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import { join } from 'node:path'
 import { AppStore } from './store'
 import { WeatherService } from './service'
+import { checkForAppUpdates, getUpdateStatus } from './updater'
 
 app.setAppUserModelId('com.odinobasi.weather')
 
@@ -59,6 +60,8 @@ app.whenReady().then(() => {
   })
   ipcMain.handle('weather:current-location', async () => service!.useCurrentLocation())
   ipcMain.handle('weather:refresh', async (_event, scope) => service!.refresh(scope))
+  ipcMain.handle('updates:check', async () => checkForAppUpdates())
+  ipcMain.handle('updates:status', async () => getUpdateStatus())
   ipcMain.handle('weather:settings', async (_event, settings) => service!.updateSettings(settings))
   ipcMain.handle('weather:open-external', async (_event, url: string) => {
     if (/^https?:\/\//i.test(url)) await shell.openExternal(url)

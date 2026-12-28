@@ -51,4 +51,6 @@ jobs:
           files: |
             release/Weather-Portable-*.exe
             release/Weather-Setup-*.exe
+            release/latest.yml
+            release/*.blockmap
           generate_release_notes: true
