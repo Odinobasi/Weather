@@ -278,9 +278,26 @@ export class WeatherService {
     this.updated.alerts = new Date().toISOString()
   }
 
+  private radarListUrl(site: string, product: string): string {
+    const end = new Date()
+    const start = new Date(end.getTime() - 90 * 60_000)
+    return (
+      `https://mesonet.agron.iastate.edu/json/radar.py?operation=list&radar=${site}&product=${product}` +
+      `&start=${start.toISOString().slice(0, 16)}Z&end=${end.toISOString().slice(0, 16)}Z`
+    )
+  }
+
   private async loadRadar(): Promise<void> {
-    this.radarFrames = buildMosaicFrames()
     this.stationRadarFrames = []
+    try {
+      const payload = await fetchJson<{ scans?: Array<{ ts?: string }> }>(this.radarListUrl('USCOMP', 'N0Q'), {
+        timeoutMs: 8000
+      })
+      this.radarFrames = buildMosaicFrames(parseRadarScans(payload))
+    } catch {
+      this.radarFrames = buildMosaicFrames()
+    }
+
     try {
       const index = await fetchJson<{ host: string; radar?: { past?: Array<{ time: number; path: string }> } }>(
         RAINVIEWER_INDEX,
@@ -295,12 +312,9 @@ export class WeatherService {
     const site = iemRadarSiteId(station)
     if (station && site) {
       try {
-        const end = new Date()
-        const start = new Date(end.getTime() - 90 * 60_000)
-        const listUrl =
-          `https://mesonet.agron.iastate.edu/json/radar.py?operation=list&radar=${site}&product=N0B` +
-          `&start=${start.toISOString().slice(0, 16)}Z&end=${end.toISOString().slice(0, 16)}Z`
-        const payload = await fetchJson<{ scans?: Array<{ ts?: string }> }>(listUrl, { timeoutMs: 8000 })
+        const payload = await fetchJson<{ scans?: Array<{ ts?: string }> }>(this.radarListUrl(site, 'N0B'), {
+          timeoutMs: 8000
+        })
         const frames = buildStationFrames(station, parseRadarScans(payload))
         if (frames.length && (await this.stationFeedAvailable(station))) {
           this.stationRadarFrames = frames

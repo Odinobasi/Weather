@@ -2,17 +2,24 @@ import { describe, expect, it } from 'vitest'
 import { degreesToCardinal, nwsPoint } from '../src/shared/units'
 import {
   buildIemFrames,
+  buildMosaicFrames,
   buildStationFrames,
   crossfadeOpacities,
   holdMsForFrame,
   iemRadarSiteId,
   iemTileUrl,
   normalizeRadarStation,
+  parseRadarScans,
   parseRainViewerFrames,
+  formatRadarClock,
+  preferredRadarMode,
+  radarNativeZoom,
   rainViewerTileUrl,
   selectRadarFrames,
   stationTileUrl
 } from '../src/shared/radar'
+import { iemRgbToDbz, nwsReflectivityRgba, remapIemPixelToNws } from '../src/shared/radarColors'
+import { IEM_NEXRAD_PALETTE } from '../src/shared/iemPalette'
 import { newAlertIds } from '../src/shared/alerts'
 import { sunTimes } from '../src/shared/sun'
 
@@ -29,8 +36,18 @@ describe('units, radar frames, and alert dedupe', () => {
   it('builds animated IEM NEXRAD frame URLs', () => {
     expect(iemTileUrl(0)).toContain('nexrad-n0q-900913/{z}/{x}/{y}.png')
     expect(iemTileUrl(10)).toContain('nexrad-n0q-900913-m10m')
+    expect(iemTileUrl(0, 123)).toContain('?v=123')
     expect(buildIemFrames().length).toBe(12)
     expect(buildIemFrames()[0]?.source).toBe('iem-mosaic')
+    expect(buildIemFrames()[0]?.tileUrl).toContain('?v=')
+  })
+
+  it('builds timestamped mosaic frames from USCOMP scan lists', () => {
+    const frames = buildMosaicFrames(['2026-12-28T00:20Z', '2026-12-28T00:25Z'])
+    expect(frames).toHaveLength(2)
+    expect(frames[1]?.tileUrl).toContain('ridge::USCOMP-N0Q-202612280025')
+    expect(frames[1]?.tileUrl).toContain('?v=202612280025')
+    expect(frames[1]?.source).toBe('iem-mosaic')
   })
 
   it('normalizes the nearest NEXRAD station and builds single-site tile URLs', () => {
@@ -42,6 +59,7 @@ describe('units, radar frames, and alert dedupe', () => {
     expect(frames).toHaveLength(2)
     expect(frames[1]?.source).toBe('iem-station')
     expect(frames[1]?.tileUrl).toContain('ridge::LWX-N0B-202612280009')
+    expect(frames[1]?.tileUrl).toContain('?v=202612280009')
   })
 
   it('falls back to the merged mosaic when nearest-station frames are unavailable', () => {
@@ -69,6 +87,29 @@ describe('units, radar frames, and alert dedupe', () => {
     })
     expect(frames[0]?.tileUrl).toContain('/512/{z}/{x}/{y}/2/1_1.png')
     expect(frames[0]?.source).toBe('rainviewer')
+  })
+
+  it('sorts radar scans and prefers the nearest station loop when it is available', () => {
+    expect(parseRadarScans({ scans: [{ ts: '2026-12-28T00:09Z' }, { ts: '2026-12-28T00:03Z' }] })).toEqual([
+      '2026-12-28T00:03Z',
+      '2026-12-28T00:09Z'
+    ])
+    expect(preferredRadarMode(buildStationFrames('KAKQ', ['2026-12-28T00:23Z']))).toBe('station')
+    expect(preferredRadarMode([])).toBe('mosaic')
+    expect(radarNativeZoom('iem-station')).toBe(10)
+    expect(radarNativeZoom('iem-mosaic')).toBe(10)
+    expect(radarNativeZoom('rainviewer')).toBe(7)
+    expect(formatRadarClock(Date.parse('2026-12-28T00:41:00Z'), 'America/New_York')).toMatch(/7:41/)
+  })
+
+  it('remaps IEM 30 dBZ green to the classic NWS yellow reflectivity color', () => {
+    const iem30 = IEM_NEXRAD_PALETTE[125]
+    expect(iemRgbToDbz(iem30[0], iem30[1], iem30[2])).toBe(30)
+    expect(nwsReflectivityRgba(30)).toEqual([255, 255, 0, 255])
+    expect(remapIemPixelToNws(iem30[0], iem30[1], iem30[2], 255)).toEqual([255, 255, 0, 255])
+    const iem40 = IEM_NEXRAD_PALETTE[145]
+    expect(remapIemPixelToNws(iem40[0], iem40[1], iem40[2], 255)).toEqual([255, 144, 0, 255])
+    expect(remapIemPixelToNws(0, 0, 0, 0)).toEqual([0, 0, 0, 0])
   })
 
   it('holds the latest radar frame longer and crossfades neighboring frames', () => {

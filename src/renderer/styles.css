@@ -286,10 +286,29 @@ button.ghost { background: rgba(255,255,255,0.05); }
 }
 .opacity { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
 .radar-attrib { margin-top: 6px; font-size: 11px; flex: 0 0 auto; }
+.radar-legend {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--muted);
+  flex: 0 0 auto;
+}
+.radar-legend span { text-align: center; }
+.radar-legend-bar {
+  grid-column: 1 / -1;
+  height: 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.18);
+  background: linear-gradient(90deg, #01a0f6 0%, #00c800 28%, #ffff00 52%, #ff9000 74%, #ff0000 88%, #ff00ff 100%);
+}
 .leaflet-radar-pane img.radar-tile,
-.leaflet-radar-pane img.leaflet-tile {
-  image-rendering: auto;
-  filter: blur(0.55px);
+.leaflet-radar-pane canvas.radar-tile,
+.leaflet-radar-pane img.leaflet-tile,
+.leaflet-radar-pane canvas.leaflet-tile {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 
 .forecast-scroll {
