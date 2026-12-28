@@ -8,17 +8,18 @@ import { APP_VERSION, USER_AGENT } from '../shared/constants'
 import {
   buildPortableUpdateScript,
   checkLatestRelease,
-  createSingleFlight,
+  createUpdateCheckCoordinator,
   downloadingMessage,
   isNewerVersion,
   isTrustedGitHubDownloadUrl,
   selectReleaseAsset,
   statusForReleaseFailure,
   type GitHubReleaseAsset,
+  type UpdateCheckTrigger,
   type UpdateStatus
 } from '../shared/updates'
 
-const runExclusive = createSingleFlight<UpdateStatus>()
+const updateChecks = createUpdateCheckCoordinator(() => runUpdateCheck())
 
 let lastStatus: UpdateStatus = { state: 'idle', message: '' }
 let updaterConfigured = false
@@ -243,6 +244,6 @@ async function runUpdateCheck(): Promise<UpdateStatus> {
   }
 }
 
-export function checkForAppUpdates(): Promise<UpdateStatus> {
-  return runExclusive(() => runUpdateCheck())
+export function checkForAppUpdates(trigger: UpdateCheckTrigger = 'refresh'): Promise<UpdateStatus> {
+  return updateChecks.trigger(trigger)
 }

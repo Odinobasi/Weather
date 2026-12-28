@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { degreesToCardinal, nwsPoint } from '../src/shared/units'
-import { buildIemFrames, iemTileUrl } from '../src/shared/radar'
+import {
+  buildIemFrames,
+  crossfadeOpacities,
+  holdMsForFrame,
+  iemTileUrl,
+  parseRainViewerFrames,
+  rainViewerTileUrl
+} from '../src/shared/radar'
 import { newAlertIds } from '../src/shared/alerts'
 import { sunTimes } from '../src/shared/sun'
 
@@ -18,6 +25,28 @@ describe('units, radar frames, and alert dedupe', () => {
     expect(iemTileUrl(0)).toContain('nexrad-n0q-900913/{z}/{x}/{y}.png')
     expect(iemTileUrl(10)).toContain('nexrad-n0q-900913-m10m')
     expect(buildIemFrames().length).toBe(12)
+  })
+
+  it('builds smoothed 512px RainViewer radar tiles', () => {
+    expect(rainViewerTileUrl('https://tilecache.rainviewer.com', '/v2/radar/abc')).toBe(
+      'https://tilecache.rainviewer.com/v2/radar/abc/512/{z}/{x}/{y}/2/1_1.png'
+    )
+    const frames = parseRainViewerFrames({
+      host: 'https://tilecache.rainviewer.com',
+      radar: { past: [{ time: 1_700_000_000, path: '/v2/radar/abc' }] }
+    })
+    expect(frames[0]?.tileUrl).toContain('/512/{z}/{x}/{y}/2/1_1.png')
+    expect(frames[0]?.source).toBe('rainviewer')
+  })
+
+  it('holds the latest radar frame longer and crossfades neighboring frames', () => {
+    expect(holdMsForFrame(11, 12, 'smooth')).toBeGreaterThan(holdMsForFrame(3, 12, 'smooth'))
+    expect(holdMsForFrame(3, 12, 'fast')).toBeLessThan(holdMsForFrame(3, 12, 'smooth'))
+    expect(crossfadeOpacities(0, 0.8)).toEqual({ outgoing: 0.8, incoming: 0 })
+    expect(crossfadeOpacities(1, 0.8)).toEqual({ outgoing: 0, incoming: 0.8 })
+    const mid = crossfadeOpacities(0.5, 0.8)
+    expect(mid.outgoing).toBeCloseTo(0.4)
+    expect(mid.incoming).toBeCloseTo(0.4)
   })
 
   it('deduplicates alert IDs for toast notifications', () => {

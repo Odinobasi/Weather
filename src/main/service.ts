@@ -77,7 +77,7 @@ export class WeatherService {
       alerts: this.alerts,
       theme: themeFromAlerts(this.alerts),
       coverage: this.coverage,
-      radarFrames: this.radarFrames.length ? this.radarFrames : this.rainviewerFrames,
+      radarFrames: this.rainviewerFrames.length ? this.rainviewerFrames : this.radarFrames,
       sun: sunTimes(this.location.latitude, this.location.longitude),
       twcUrl: twcUrlForLocation(this.location.latitude, this.location.longitude, this.location.zip),
       settings,

@@ -241,6 +241,15 @@ button.ghost { background: rgba(255,255,255,0.05); }
   padding: 8px 10px;
 }
 .station-line { margin-top: 8px; flex: 0 0 auto; }
+.condition-change {
+  margin: -2px 0 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.metric-changed {
+  outline: 1px solid color-mix(in srgb, var(--accent) 72%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
 
 .map {
   flex: 1 1 auto;
@@ -250,16 +259,32 @@ button.ghost { background: rgba(255,255,255,0.05); }
   border: 1px solid rgba(255,255,255,0.12);
 }
 .radar-controls {
-  display: grid;
-  grid-template-columns: auto 1fr auto auto;
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
   margin-top: 8px;
   flex: 0 0 auto;
 }
-.radar-controls input[type="range"] { width: 100%; }
+.radar-controls input[type="range"] { flex: 1 1 120px; min-width: 90px; }
+.speed-toggle { display: flex; gap: 4px; }
+.speed-toggle button {
+  padding: 6px 8px;
+  font-size: 12px;
+  border-radius: 10px;
+}
+.speed-toggle button.active {
+  background: color-mix(in srgb, var(--accent) 78%, white);
+  color: #08111d;
+  border-color: transparent;
+  font-weight: 650;
+}
 .opacity { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
 .radar-attrib { margin-top: 6px; font-size: 11px; flex: 0 0 auto; }
+.leaflet-radar-pane img.radar-tile,
+.leaflet-radar-pane img.leaflet-tile {
+  image-rendering: auto;
+}
 
 .forecast-scroll {
   display: flex;
@@ -419,6 +444,6 @@ button.ghost { background: rgba(255,255,255,0.05); }
   .radar-panel { min-height: 420px; }
   .map { min-height: 320px; }
   .forecast-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .radar-controls { grid-template-columns: auto 1fr auto; }
+  .radar-controls { gap: 6px; }
   .alerts-panel, .coverage-panel, .forecast-panel, .current-panel { min-height: 280px; }
 }

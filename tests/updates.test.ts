@@ -5,6 +5,7 @@ import {
   classifyReleaseCheckFailure,
   compareSemver,
   createSingleFlight,
+  createUpdateCheckCoordinator,
   downloadingMessage,
   isNewerVersion,
   isTrustedGitHubDownloadUrl,
@@ -138,6 +139,21 @@ describe('graceful release check failures', () => {
 })
 
 describe('update check coordination', () => {
+  it('starts one shared update check for startup and a Refresh click during load', async () => {
+    let starts = 0
+    const coordinator = createUpdateCheckCoordinator(
+      () =>
+        new Promise<string>((resolve) => {
+          starts += 1
+          setTimeout(() => resolve('checked'), 20)
+        })
+    )
+    const startup = coordinator.trigger('startup')
+    const refresh = coordinator.trigger('refresh')
+    await expect(Promise.all([startup, refresh])).resolves.toEqual(['checked', 'checked'])
+    expect(starts).toBe(1)
+  })
+
   it('reuses an in-flight update check instead of starting a second one', async () => {
     const run = createSingleFlight<string>()
     let starts = 0

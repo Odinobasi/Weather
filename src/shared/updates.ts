@@ -152,6 +152,20 @@ export function createSingleFlight<T>(): (factory: () => Promise<T>) => Promise<
   }
 }
 
+export type UpdateCheckTrigger = 'startup' | 'refresh'
+
+export function createUpdateCheckCoordinator<T>(check: () => Promise<T>): {
+  trigger: (reason: UpdateCheckTrigger) => Promise<T>
+} {
+  const run = createSingleFlight<T>()
+  return {
+    trigger: (reason) => {
+      void reason
+      return run(check)
+    }
+  }
+}
+
 function isReleasePayload(value: unknown): value is GitHubRelease {
   if (!value || typeof value !== 'object') return false
   const release = value as GitHubRelease

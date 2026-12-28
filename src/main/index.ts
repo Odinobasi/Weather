@@ -68,9 +68,14 @@ app.whenReady().then(() => {
   })
 
   createWindow()
+  // Start the GitHub update check after the window exists, without delaying weather load.
+  void checkForAppUpdates('startup')
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow()
+      void checkForAppUpdates('startup')
+    }
   })
 })
 

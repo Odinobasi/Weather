@@ -1,5 +1,12 @@
 import { formatAlertTime } from '../shared/alerts'
+import {
+  conditionsEqual,
+  diffConditions,
+  formatConditionChangeNotice,
+  metricConditionChanges
+} from '../shared/conditions'
 import { formatInZone, formatSunTime } from '../shared/sun'
+import type { RadarPlaybackSpeed } from '../shared/radar'
 import type { DailyForecast, DashboardSnapshot, WeatherAlert } from '../shared/types'
 import type { UpdateStatus } from '../shared/updates'
 import { RadarMap } from './radarMap'
@@ -11,11 +18,17 @@ const radar = new RadarMap($('map'), (frame, index, total) => {
   const scrubber = $<HTMLInputElement>('radar-scrubber')
   scrubber.max = String(Math.max(0, total - 1))
   scrubber.value = String(index)
+  $('radar-attrib').textContent =
+    frame?.source === 'iem'
+      ? 'Radar: Iowa Environmental Mesonet NEXRAD · Overlay: NWS warnings · Map: © OpenStreetMap'
+      : 'Radar: RainViewer smoothed 512px NEXRAD · Overlay: NWS warnings · Map: © OpenStreetMap'
 })
 
 let snapshot: DashboardSnapshot | null = null
 let selectedDay = 0
 let lastLocationKey = ''
+let renderedConditions: DashboardSnapshot['conditions'] = null
+let conditionHighlightTimer = 0
 
 function text(id: string, value: string): void {
   $(id).textContent = value
@@ -60,34 +73,95 @@ function applyTheme(next: DashboardSnapshot): void {
   }
 }
 
+function setTextIfChanged(id: string, value: string): boolean {
+  const element = $(id)
+  if (element.textContent === value) return false
+  element.textContent = value
+  return true
+}
+
+function telemetryRows(next: DashboardSnapshot): Array<[string, string, string]> {
+  const c = next.conditions
+  return [
+    ['wind', 'Wind', c ? `${dash(c.windSpeedMph, ' mph')} ${c.windDirectionCardinal}` : '—'],
+    ['windGustMph', 'Gusts', c ? dash(c.windGustMph, ' mph') : '—'],
+    ['humidity', 'Humidity', c ? dash(c.humidity, '%') : '—'],
+    ['dewPointF', 'Dew point', c ? dash(c.dewPointF, '°F') : '—'],
+    ['pressure', 'Pressure', c ? `${dash(c.pressureInHg, ' inHg')} / ${dash(c.pressureHpa, ' hPa')} · ${c.pressureTrend}` : '—'],
+    ['visibilityMiles', 'Visibility', c ? dash(c.visibilityMiles, ' mi') : '—'],
+    ['skyCondition', 'Sky', c ? c.skyCondition : '—']
+  ]
+}
+
+function ensureTelemetryShell(next: DashboardSnapshot): void {
+  const telemetry = $('telemetry')
+  if (telemetry.childElementCount === telemetryRows(next).length) return
+  telemetry.innerHTML = telemetryRows(next)
+    .map(
+      ([field, label]) =>
+        `<div class="${label === 'Pressure' ? 'wide' : ''}" data-metric="${field}"><dt>${label}</dt><dd>—</dd></div>`
+    )
+    .join('')
+}
+
+function highlightChangedMetrics(fields: string[]): void {
+  document.querySelectorAll('.metric-changed').forEach((element) => element.classList.remove('metric-changed'))
+  if (conditionHighlightTimer) window.clearTimeout(conditionHighlightTimer)
+  for (const field of fields) {
+    if (field === 'temperatureF') $('obs-temp').classList.add('metric-changed')
+    else if (field === 'feelsLikeF') $('obs-feels').classList.add('metric-changed')
+    else if (field === 'skyCondition') $('obs-sky').classList.add('metric-changed')
+    else document.querySelector(`[data-metric="${field}"]`)?.classList.add('metric-changed')
+  }
+  conditionHighlightTimer = window.setTimeout(() => {
+    document.querySelectorAll('.metric-changed').forEach((element) => element.classList.remove('metric-changed'))
+    const notice = $('condition-change')
+    notice.classList.add('hidden')
+    notice.textContent = ''
+  }, 2600)
+}
+
+function renderConditionNotice(changes: ReturnType<typeof diffConditions>): void {
+  const notice = $('condition-change')
+  const message = formatConditionChangeNotice(changes)
+  if (!message) {
+    notice.classList.add('hidden')
+    notice.textContent = ''
+    return
+  }
+  notice.textContent = message
+  notice.classList.remove('hidden')
+  highlightChangedMetrics(metricConditionChanges(changes).map((change) => change.field))
+}
+
 function renderTelemetry(next: DashboardSnapshot): void {
   const c = next.conditions
-  const rows: Array<[string, string]> = [
-    ['Wind', c ? `${dash(c.windSpeedMph, ' mph')} ${c.windDirectionCardinal}` : '—'],
-    ['Gusts', c ? dash(c.windGustMph, ' mph') : '—'],
-    ['Humidity', c ? dash(c.humidity, '%') : '—'],
-    ['Dew point', c ? dash(c.dewPointF, '°F') : '—'],
-    ['Pressure', c ? `${dash(c.pressureInHg, ' inHg')} / ${dash(c.pressureHpa, ' hPa')} · ${c.pressureTrend}` : '—'],
-    ['Visibility', c ? dash(c.visibilityMiles, ' mi') : '—'],
-    ['Sky', c ? c.skyCondition : '—']
-  ]
-  $('telemetry').innerHTML = rows
-    .map(([label, value]) => `<div class="${label === 'Pressure' ? 'wide' : ''}"><dt>${label}</dt><dd>${value}</dd></div>`)
-    .join('')
+  const firstPaint = renderedConditions === null
+  if (!firstPaint && conditionsEqual(renderedConditions, c)) return
+  const changes = diffConditions(renderedConditions, c)
+  ensureTelemetryShell(next)
+
+  for (const [field, , value] of telemetryRows(next)) {
+    const cell = document.querySelector<HTMLElement>(`[data-metric="${field}"] dd`)
+    if (cell && cell.textContent !== value) cell.textContent = value
+  }
 
   if (c) {
-    text('obs-temp', c.temperatureF === null ? '—' : `${c.temperatureF}°`)
-    text('obs-sky', c.skyCondition)
+    setTextIfChanged('obs-temp', c.temperatureF === null ? '—' : `${c.temperatureF}°`)
+    setTextIfChanged('obs-sky', c.skyCondition)
     const feelsLabel =
       c.feelsLikeKind === 'heat-index' ? 'Heat index' : c.feelsLikeKind === 'wind-chill' ? 'Wind chill' : 'Feels like'
-    text('obs-feels', `${feelsLabel} ${dash(c.feelsLikeF, '°F')}`)
-    text('obs-time', formatInZone(c.observedAt, next.point?.timeZone))
-    text('station-line', `${c.stationName} (${c.stationId})`)
+    setTextIfChanged('obs-feels', `${feelsLabel} ${dash(c.feelsLikeF, '°F')}`)
+    setTextIfChanged('obs-time', formatInZone(c.observedAt, next.point?.timeZone))
+    setTextIfChanged('station-line', `${c.stationName} (${c.stationId})`)
     const icon = $<HTMLImageElement>('obs-icon')
-    icon.src = c.icon || ''
+    if (icon.getAttribute('src') !== (c.icon || '')) icon.src = c.icon || ''
     icon.style.visibility = c.icon ? 'visible' : 'hidden'
     icon.alt = c.skyCondition
   }
+
+  if (!firstPaint) renderConditionNotice(changes)
+  renderedConditions = c
 }
 
 function renderForecast(days: DailyForecast[]): void {
@@ -156,6 +230,9 @@ function render(next: DashboardSnapshot): void {
   if (locationKey !== lastLocationKey) {
     selectedDay = 0
     lastLocationKey = locationKey
+    renderedConditions = null
+    $('condition-change').classList.add('hidden')
+    $('condition-change').textContent = ''
   }
   snapshot = next
   applyTheme(next)
@@ -200,6 +277,7 @@ async function boot(): Promise<void> {
   }
   window.weatherApi.onSnapshot(render)
   window.weatherApi.onUpdateStatus(renderUpdateStatus)
+  renderUpdateStatus(await window.weatherApi.getUpdateStatus())
   render(await window.weatherApi.bootstrap())
   radar.invalidate()
 }
@@ -235,6 +313,15 @@ $('radar-scrubber').addEventListener('input', (event) => {
   radar.setPlaying(false)
   $('radar-play').textContent = 'Play'
   radar.showFrame(Number((event.target as HTMLInputElement).value))
+})
+
+document.querySelectorAll<HTMLButtonElement>('.speed-toggle button').forEach((button) => {
+  button.addEventListener('click', () => {
+    const speed = button.dataset.speed as RadarPlaybackSpeed
+    radar.setSpeed(speed)
+    document.querySelectorAll('.speed-toggle button').forEach((item) => item.classList.remove('active'))
+    button.classList.add('active')
+  })
 })
 
 $('radar-opacity').addEventListener('input', async (event) => {
