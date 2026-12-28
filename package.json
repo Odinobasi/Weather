@@ -1,0 +1,90 @@
+{
+  "name": "weather",
+  "version": "1.0.3",
+  "description": "Professional Windows desktop weather dashboard with live NEXRAD radar, NWS forecasts, and severe weather alerts.",
+  "main": "./out/main/index.js",
+  "author": "Odinobasi",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
+    "pack:win": "npm run build && electron-builder --win --x64"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11",
+    "leaflet": "^1.9.4"
+  },
+  "devDependencies": {
+    "@types/leaflet": "^1.9.16",
+    "@types/node": "^22.10.2",
+    "electron": "^33.3.1",
+    "electron-builder": "^25.1.8",
+    "electron-vite": "^2.3.0",
+    "typescript": "^5.7.2",
+    "vite": "^5.4.11",
+    "vitest": "^2.1.8"
+  },
+  "build": {
+    "appId": "com.odinobasi.weather",
+    "productName": "Weather",
+    "copyright": "Copyright © Odinobasi",
+    "directories": {
+      "output": "release",
+      "buildResources": "resources"
+    },
+    "files": [
+      "out/**/*",
+      "resources/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "resources",
+        "to": "resources"
+      }
+    ],
+    "asar": true,
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Odinobasi",
+        "repo": "Weather",
+        "releaseType": "release"
+      }
+    ],
+    "win": {
+      "icon": "resources/icon.png",
+      "verifyUpdateCodeSignature": false,
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Weather-${version}-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Weather-Portable-${version}.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Weather",
+      "artifactName": "Weather-Setup-${version}.exe"
+    }
+  }
+}

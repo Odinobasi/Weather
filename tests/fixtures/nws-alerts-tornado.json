@@ -1,0 +1,37 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "id": "https://api.weather.gov/alerts/urn:oid:tornado.warning.fixture",
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-97.2, 39.6],
+          [-96.9, 39.6],
+          [-96.9, 39.9],
+          [-97.2, 39.9],
+          [-97.2, 39.6]
+        ]]
+      },
+      "properties": {
+        "id": "urn:oid:tornado.warning.fixture",
+        "event": "Tornado Warning",
+        "severity": "Extreme",
+        "urgency": "Immediate",
+        "certainty": "Observed",
+        "headline": "Tornado Warning issued for Linn County until 7:15 PM CST",
+        "description": "A confirmed tornado was located near Linn. This is a PARTICULARLY DANGEROUS SITUATION.",
+        "instruction": "TAKE COVER NOW. Move to an interior room on the lowest floor.",
+        "effective": "2026-12-27T18:13:00-06:00",
+        "onset": "2026-12-27T18:13:00-06:00",
+        "expires": "2026-12-27T19:15:00-06:00",
+        "ends": "2026-12-27T19:15:00-06:00",
+        "areaDesc": "Linn, KS",
+        "senderName": "NWS Topeka KS",
+        "status": "Actual",
+        "messageType": "Alert"
+      }
+    }
+  ]
+}

@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest'
+import { degreesToCardinal, nwsPoint } from '../src/shared/units'
+import {
+  buildIemFrames,
+  buildStationFrames,
+  crossfadeOpacities,
+  holdMsForFrame,
+  iemRadarSiteId,
+  iemTileUrl,
+  normalizeRadarStation,
+  parseRainViewerFrames,
+  rainViewerTileUrl,
+  selectRadarFrames,
+  stationTileUrl
+} from '../src/shared/radar'
+import { newAlertIds } from '../src/shared/alerts'
+import { sunTimes } from '../src/shared/sun'
+
+describe('units, radar frames, and alert dedupe', () => {
+  it('rounds coordinates to NWS 4-decimal points', () => {
+    expect(nwsPoint(39.7456123, -97.0892987)).toBe('39.7456,-97.0893')
+  })
+
+  it('maps wind degrees to a 16-point compass', () => {
+    expect(degreesToCardinal(0)).toBe('N')
+    expect(degreesToCardinal(160)).toBe('SSE')
+  })
+
+  it('builds animated IEM NEXRAD frame URLs', () => {
+    expect(iemTileUrl(0)).toContain('nexrad-n0q-900913/{z}/{x}/{y}.png')
+    expect(iemTileUrl(10)).toContain('nexrad-n0q-900913-m10m')
+    expect(buildIemFrames().length).toBe(12)
+    expect(buildIemFrames()[0]?.source).toBe('iem-mosaic')
+  })
+
+  it('normalizes the nearest NEXRAD station and builds single-site tile URLs', () => {
+    expect(normalizeRadarStation('ktwx')).toBe('KTWX')
+    expect(iemRadarSiteId('KTWX')).toBe('TWX')
+    expect(stationTileUrl('KFCX', 0)).toContain('ridge::FCX-N0B-0/{z}/{x}/{y}.png')
+    expect(stationTileUrl('KICT', '202612280009')).toContain('ridge::ICT-N0B-202612280009/{z}/{x}/{y}.png')
+    const frames = buildStationFrames('KLWX', ['2026-12-28T00:03Z', '2026-12-28T00:09Z'])
+    expect(frames).toHaveLength(2)
+    expect(frames[1]?.source).toBe('iem-station')
+    expect(frames[1]?.tileUrl).toContain('ridge::LWX-N0B-202612280009')
+  })
+
+  it('falls back to the merged mosaic when nearest-station frames are unavailable', () => {
+    const mosaic = buildIemFrames()
+    const selected = selectRadarFrames({ mode: 'station', mosaicFrames: mosaic, stationFrames: [] })
+    expect(selected.mode).toBe('mosaic')
+    expect(selected.fellBack).toBe(true)
+    expect(selected.frames[0]?.tileUrl).toContain('nexrad-n0q-900913')
+    const station = selectRadarFrames({
+      mode: 'station',
+      mosaicFrames: mosaic,
+      stationFrames: buildStationFrames('KICT', ['2026-12-28T00:09Z'])
+    })
+    expect(station.mode).toBe('station')
+    expect(station.frames[0]?.source).toBe('iem-station')
+  })
+
+  it('builds smoothed 512px RainViewer radar tiles', () => {
+    expect(rainViewerTileUrl('https://tilecache.rainviewer.com', '/v2/radar/abc')).toBe(
+      'https://tilecache.rainviewer.com/v2/radar/abc/512/{z}/{x}/{y}/2/1_1.png'
+    )
+    const frames = parseRainViewerFrames({
+      host: 'https://tilecache.rainviewer.com',
+      radar: { past: [{ time: 1_700_000_000, path: '/v2/radar/abc' }] }
+    })
+    expect(frames[0]?.tileUrl).toContain('/512/{z}/{x}/{y}/2/1_1.png')
+    expect(frames[0]?.source).toBe('rainviewer')
+  })
+
+  it('holds the latest radar frame longer and crossfades neighboring frames', () => {
+    expect(holdMsForFrame(11, 12, 'smooth')).toBeGreaterThan(holdMsForFrame(3, 12, 'smooth'))
+    expect(holdMsForFrame(3, 12, 'fast')).toBeLessThan(holdMsForFrame(3, 12, 'smooth'))
+    expect(crossfadeOpacities(0, 0.8)).toEqual({ outgoing: 0.8, incoming: 0 })
+    expect(crossfadeOpacities(1, 0.8)).toEqual({ outgoing: 0, incoming: 0.8 })
+    const mid = crossfadeOpacities(0.5, 0.8)
+    expect(mid.outgoing).toBeCloseTo(0.4)
+    expect(mid.incoming).toBeCloseTo(0.4)
+  })
+
+  it('deduplicates alert IDs for toast notifications', () => {
+    expect(
+      newAlertIds(['a'], [
+        { id: 'a' } as never,
+        { id: 'b' } as never
+      ])
+    ).toEqual(['b'])
+  })
+
+  it('computes sunrise and sunset for a US coordinate', () => {
+    const times = sunTimes(39.7456, -97.0892, new Date('2026-06-21T12:00:00Z'))
+    expect(times.sunrise).toContain('T')
+    expect(times.sunset).toContain('T')
+  })
+})
