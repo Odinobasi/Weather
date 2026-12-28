@@ -150,7 +150,7 @@ export interface RadarFrame {
   time: number
   label: string
   tileUrl: string
-  source: 'iem' | 'rainviewer'
+  source: 'iem' | 'iem-mosaic' | 'iem-station' | 'rainviewer'
 }
 
 export interface SunTimes {
@@ -183,6 +183,8 @@ export interface DashboardSnapshot {
   theme: ThemeState
   coverage: YouTubeChannelStatus[]
   radarFrames: RadarFrame[]
+  stationRadarFrames: RadarFrame[]
+  radarStation: string | null
   sun: SunTimes | null
   twcUrl: string
   settings: AppSettings

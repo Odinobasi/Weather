@@ -19,6 +19,7 @@ describe('NWS API parsing', () => {
     expect(point.forecastUrl).toContain('/gridpoints/TOP/')
     expect(point.observationStationsUrl).toContain('/stations')
     expect(point.city).toBeTruthy()
+    expect(point.radarStation).toBe('KTWX')
   })
 
   it('parses forecast periods and groups a 7-day outlook', () => {

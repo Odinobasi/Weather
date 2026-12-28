@@ -80,11 +80,15 @@
         <section class="panel glass radar-panel">
           <div class="panel-head">
             <h2>Live Weather Radar</h2>
-            <span class="meta">NOAA / NEXRAD mosaic</span>
+            <span id="radar-station" class="meta">Nearest NEXRAD: —</span>
           </div>
           <div id="map" class="map"></div>
           <div class="radar-controls">
             <button id="radar-play" type="button">Pause</button>
+            <div class="speed-toggle mode-toggle" role="group" aria-label="Radar mode">
+              <button id="radar-mode-mosaic" class="active" type="button" data-mode="mosaic">Merged Mosaic</button>
+              <button id="radar-mode-station" type="button" data-mode="station">Nearest Station</button>
+            </div>
             <div class="speed-toggle" role="group" aria-label="Radar playback speed">
               <button id="radar-speed-smooth" class="active" type="button" data-speed="smooth">Smooth</button>
               <button id="radar-speed-normal" type="button" data-speed="normal">Normal</button>
@@ -98,7 +102,7 @@
             </label>
           </div>
           <div id="radar-attrib" class="meta radar-attrib">
-            Radar: RainViewer smoothed NEXRAD · Overlay: NWS warnings · Map: © OpenStreetMap
+            Radar: merged NEXRAD mosaic · Overlay: NWS warnings · Map: © OpenStreetMap
           </div>
         </section>
 

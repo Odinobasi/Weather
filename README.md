@@ -32,8 +32,8 @@ The app is a standalone Electron program. End users do not install Node, Python,
 Primary data sources:
 
 - [NWS API](https://www.weather.gov/documentation/services-web-api) for observations, forecasts, and alerts (`User-Agent: (OdinobasiWeather/1.0, https://github.com/Odinobasi/Weather)`)
-- RainViewer smoothed 512px radar tiles for the animated loop, with Iowa Environmental Mesonet NEXRAD as the fallback
-- Iowa Environmental Mesonet NEXRAD mosaic tiles when RainViewer frames are unavailable
+- Iowa Environmental Mesonet merged NEXRAD mosaic as the default radar, with a nearest-station N0B loop when the NWS point lists a radar station
+- RainViewer smoothed tiles only if the mosaic frames are unavailable
 - Zippopotam.us, Nominatim, and the US Census Geocoder for location search
 - YouTube channel RSS feeds and `/live` pages for coverage status
 

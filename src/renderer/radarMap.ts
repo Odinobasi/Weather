@@ -202,7 +202,7 @@ export class RadarMap {
         updateWhenIdle: true,
         updateWhenZooming: false,
         className: 'radar-tile',
-        attribution: frame.source === 'iem' ? 'NEXRAD © IEM' : 'RainViewer'
+        attribution: frame.source === 'rainviewer' ? 'RainViewer' : 'NEXRAD © IEM'
       })
       layer.on('load', () => loaded.add(index))
       layer.addTo(this.map)

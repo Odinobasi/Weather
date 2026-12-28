@@ -6,7 +6,12 @@ import {
   metricConditionChanges
 } from '../shared/conditions'
 import { formatInZone, formatSunTime } from '../shared/sun'
-import type { RadarPlaybackSpeed } from '../shared/radar'
+import {
+  radarAttribution,
+  selectRadarFrames,
+  type RadarMode,
+  type RadarPlaybackSpeed
+} from '../shared/radar'
 import type { DailyForecast, DashboardSnapshot, WeatherAlert } from '../shared/types'
 import type { UpdateStatus } from '../shared/updates'
 import { RadarMap } from './radarMap'
@@ -18,10 +23,7 @@ const radar = new RadarMap($('map'), (frame, index, total) => {
   const scrubber = $<HTMLInputElement>('radar-scrubber')
   scrubber.max = String(Math.max(0, total - 1))
   scrubber.value = String(index)
-  $('radar-attrib').textContent =
-    frame?.source === 'iem'
-      ? 'Radar: Iowa Environmental Mesonet NEXRAD · Overlay: NWS warnings · Map: © OpenStreetMap'
-      : 'Radar: RainViewer smoothed 512px NEXRAD · Overlay: NWS warnings · Map: © OpenStreetMap'
+  $('radar-attrib').textContent = radarAttribution(frame?.source)
 })
 
 let snapshot: DashboardSnapshot | null = null
@@ -29,6 +31,7 @@ let selectedDay = 0
 let lastLocationKey = ''
 let renderedConditions: DashboardSnapshot['conditions'] = null
 let conditionHighlightTimer = 0
+let radarMode: RadarMode = 'mosaic'
 
 function text(id: string, value: string): void {
   $(id).textContent = value
@@ -264,9 +267,26 @@ function render(next: DashboardSnapshot): void {
   }
 
   radar.setLocation(next.location)
-  radar.setFrames(next.radarFrames)
+  applyRadarMode(next)
   radar.setAlerts(next.alerts)
   radar.setOpacity(next.settings.radarOpacity)
+}
+
+function applyRadarMode(next: DashboardSnapshot): void {
+  const stationButton = $<HTMLButtonElement>('radar-mode-station')
+  const stationLabel = next.radarStation ? `Nearest Station (${next.radarStation})` : 'Nearest Station'
+  stationButton.textContent = stationLabel
+  stationButton.disabled = !next.radarStation || next.stationRadarFrames.length === 0
+  text('radar-station', next.radarStation ? `Nearest NEXRAD: ${next.radarStation}` : 'Nearest NEXRAD: —')
+
+  const selected = selectRadarFrames({
+    mode: radarMode,
+    mosaicFrames: next.radarFrames,
+    stationFrames: next.stationRadarFrames
+  })
+  $('radar-mode-mosaic').classList.toggle('active', selected.mode === 'mosaic')
+  stationButton.classList.toggle('active', selected.mode === 'station')
+  radar.setFrames(selected.frames)
 }
 
 async function boot(): Promise<void> {
@@ -315,12 +335,20 @@ $('radar-scrubber').addEventListener('input', (event) => {
   radar.showFrame(Number((event.target as HTMLInputElement).value))
 })
 
-document.querySelectorAll<HTMLButtonElement>('.speed-toggle button').forEach((button) => {
+document.querySelectorAll<HTMLButtonElement>('[data-speed]').forEach((button) => {
   button.addEventListener('click', () => {
     const speed = button.dataset.speed as RadarPlaybackSpeed
     radar.setSpeed(speed)
-    document.querySelectorAll('.speed-toggle button').forEach((item) => item.classList.remove('active'))
+    document.querySelectorAll('[data-speed]').forEach((item) => item.classList.remove('active'))
     button.classList.add('active')
+  })
+})
+
+document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((button) => {
+  button.addEventListener('click', () => {
+    if (button.disabled || !snapshot) return
+    radarMode = button.dataset.mode as RadarMode
+    applyRadarMode(snapshot)
   })
 })
 

@@ -2,11 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { degreesToCardinal, nwsPoint } from '../src/shared/units'
 import {
   buildIemFrames,
+  buildStationFrames,
   crossfadeOpacities,
   holdMsForFrame,
+  iemRadarSiteId,
   iemTileUrl,
+  normalizeRadarStation,
   parseRainViewerFrames,
-  rainViewerTileUrl
+  rainViewerTileUrl,
+  selectRadarFrames,
+  stationTileUrl
 } from '../src/shared/radar'
 import { newAlertIds } from '../src/shared/alerts'
 import { sunTimes } from '../src/shared/sun'
@@ -25,6 +30,33 @@ describe('units, radar frames, and alert dedupe', () => {
     expect(iemTileUrl(0)).toContain('nexrad-n0q-900913/{z}/{x}/{y}.png')
     expect(iemTileUrl(10)).toContain('nexrad-n0q-900913-m10m')
     expect(buildIemFrames().length).toBe(12)
+    expect(buildIemFrames()[0]?.source).toBe('iem-mosaic')
+  })
+
+  it('normalizes the nearest NEXRAD station and builds single-site tile URLs', () => {
+    expect(normalizeRadarStation('ktwx')).toBe('KTWX')
+    expect(iemRadarSiteId('KTWX')).toBe('TWX')
+    expect(stationTileUrl('KFCX', 0)).toContain('ridge::FCX-N0B-0/{z}/{x}/{y}.png')
+    expect(stationTileUrl('KICT', '202612280009')).toContain('ridge::ICT-N0B-202612280009/{z}/{x}/{y}.png')
+    const frames = buildStationFrames('KLWX', ['2026-12-28T00:03Z', '2026-12-28T00:09Z'])
+    expect(frames).toHaveLength(2)
+    expect(frames[1]?.source).toBe('iem-station')
+    expect(frames[1]?.tileUrl).toContain('ridge::LWX-N0B-202612280009')
+  })
+
+  it('falls back to the merged mosaic when nearest-station frames are unavailable', () => {
+    const mosaic = buildIemFrames()
+    const selected = selectRadarFrames({ mode: 'station', mosaicFrames: mosaic, stationFrames: [] })
+    expect(selected.mode).toBe('mosaic')
+    expect(selected.fellBack).toBe(true)
+    expect(selected.frames[0]?.tileUrl).toContain('nexrad-n0q-900913')
+    const station = selectRadarFrames({
+      mode: 'station',
+      mosaicFrames: mosaic,
+      stationFrames: buildStationFrames('KICT', ['2026-12-28T00:09Z'])
+    })
+    expect(station.mode).toBe('station')
+    expect(station.frames[0]?.source).toBe('iem-station')
   })
 
   it('builds smoothed 512px RainViewer radar tiles', () => {

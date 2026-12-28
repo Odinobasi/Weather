@@ -1,4 +1,4 @@
-import { NWS_BASE, RAINVIEWER_INDEX, REFRESH_MS, YOUTUBE_CHANNELS } from '../shared/constants'
+import { NWS_BASE, RAINVIEWER_INDEX, REFRESH_MS, USER_AGENT, YOUTUBE_CHANNELS } from '../shared/constants'
 import { newAlertIds, sortAlerts } from '../shared/alerts'
 import {
   groupSevenDayForecast,
@@ -10,7 +10,15 @@ import {
   parseStationList,
   twcUrlForLocation
 } from '../shared/nws'
-import { buildIemFrames, parseRainViewerFrames } from '../shared/radar'
+import {
+  buildMosaicFrames,
+  buildStationFrames,
+  iemRadarSiteId,
+  normalizeRadarStation,
+  parseRadarScans,
+  parseRainViewerFrames,
+  stationTileUrl
+} from '../shared/radar'
 import { sunTimes } from '../shared/sun'
 import { themeFromAlerts } from '../shared/theme'
 import type {
@@ -42,7 +50,8 @@ export class WeatherService {
   private forecast: DailyForecast[] = []
   private alerts: WeatherAlert[] = []
   private coverage: YouTubeChannelStatus[] = []
-  private radarFrames: RadarFrame[] = buildIemFrames()
+  private radarFrames: RadarFrame[] = buildMosaicFrames()
+  private stationRadarFrames: RadarFrame[] = []
   private rainviewerFrames: RadarFrame[] = []
   private updated: RefreshTimes = {}
   private statusMessage = 'Starting Weather…'
@@ -77,7 +86,9 @@ export class WeatherService {
       alerts: this.alerts,
       theme: themeFromAlerts(this.alerts),
       coverage: this.coverage,
-      radarFrames: this.rainviewerFrames.length ? this.rainviewerFrames : this.radarFrames,
+      radarFrames: this.radarFrames.length ? this.radarFrames : this.rainviewerFrames,
+      stationRadarFrames: this.stationRadarFrames,
+      radarStation: normalizeRadarStation(this.point?.radarStation),
       sun: sunTimes(this.location.latitude, this.location.longitude),
       twcUrl: twcUrlForLocation(this.location.latitude, this.location.longitude, this.location.zip),
       settings,
@@ -268,7 +279,8 @@ export class WeatherService {
   }
 
   private async loadRadar(): Promise<void> {
-    this.radarFrames = buildIemFrames()
+    this.radarFrames = buildMosaicFrames()
+    this.stationRadarFrames = []
     try {
       const index = await fetchJson<{ host: string; radar?: { past?: Array<{ time: number; path: string }> } }>(
         RAINVIEWER_INDEX,
@@ -278,7 +290,39 @@ export class WeatherService {
     } catch {
       this.rainviewerFrames = []
     }
+
+    const station = normalizeRadarStation(this.point?.radarStation)
+    const site = iemRadarSiteId(station)
+    if (station && site) {
+      try {
+        const end = new Date()
+        const start = new Date(end.getTime() - 90 * 60_000)
+        const listUrl =
+          `https://mesonet.agron.iastate.edu/json/radar.py?operation=list&radar=${site}&product=N0B` +
+          `&start=${start.toISOString().slice(0, 16)}Z&end=${end.toISOString().slice(0, 16)}Z`
+        const payload = await fetchJson<{ scans?: Array<{ ts?: string }> }>(listUrl, { timeoutMs: 8000 })
+        const frames = buildStationFrames(station, parseRadarScans(payload))
+        if (frames.length && (await this.stationFeedAvailable(station))) {
+          this.stationRadarFrames = frames
+        }
+      } catch {
+        this.stationRadarFrames = []
+      }
+    }
     this.updated.radar = new Date().toISOString()
+  }
+
+  private async stationFeedAvailable(station: string): Promise<boolean> {
+    const probeUrl = stationTileUrl(station, 0).replace('{z}/{x}/{y}', '4/4/6')
+    try {
+      const response = await fetch(probeUrl, {
+        method: 'GET',
+        headers: { 'User-Agent': USER_AGENT }
+      })
+      return response.ok
+    } catch {
+      return false
+    }
   }
 
   private async loadCoverage(): Promise<void> {
